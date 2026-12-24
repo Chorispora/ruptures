@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from ruptures import Binseg
-from ruptures.costs import CostLinear, CostNormal, CostRbf, cost_factory
+from ruptures import Binseg, Pelt
+from ruptures.costs import CostCosine, CostLinear, CostNormal, CostRbf, cost_factory
 from ruptures.costs.costml import CostMl
 from ruptures.datasets import pw_constant
 from ruptures.exceptions import NotEnoughPoints
@@ -42,6 +42,32 @@ cost_names = {
     "mahalanobis",
     "cosine",
 }
+
+
+def test_cost_cosine_refit_recomputes_gram_matrix():
+    cost = CostCosine().fit(np.array([[1, 0], [1, 0], [0, 1]]))
+    assert cost.gram.shape == (3, 3)
+
+    second_signal = np.array([[1, 0], [0, 1], [-1, 0], [0, -1]])
+    cost.fit(second_signal)
+    fresh = CostCosine().fit(second_signal)
+
+    np.testing.assert_allclose(cost.gram, fresh.gram)
+    assert cost.error(0, len(second_signal)) == pytest.approx(
+        fresh.error(0, len(second_signal))
+    )
+
+
+@pytest.mark.parametrize(
+    "detector, predict_kwargs", [(Binseg, {"n_bkps": 1}), (Pelt, {"pen": 2})]
+)
+def test_cosine_detector_refit_moves_breakpoint(detector, predict_kwargs):
+    first = np.repeat([[1, 0], [0, 1]], [3, 7], axis=0)
+    second = np.repeat([[1, 0], [0, 1]], [7, 4], axis=0)
+    model = detector(model="cosine", min_size=2, jump=1)
+
+    assert model.fit_predict(first, **predict_kwargs) == [3, 10]
+    assert model.fit_predict(second, **predict_kwargs) == [7, 11]
 
 
 @pytest.mark.parametrize("cost_name", cost_names)

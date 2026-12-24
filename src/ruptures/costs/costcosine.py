@@ -43,6 +43,7 @@ class CostCosine(BaseCost):
             self.signal = signal.reshape(-1, 1)
         else:
             self.signal = signal
+        self._gram = None
         return self
 
     def error(self, start: int, end: int) -> float:
